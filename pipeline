@@ -1,19 +1,17 @@
 ass2 pipeline
 
 install maven,java
-pipeline job create->check maven,java,label->tools
+pipeline job create->check maven,java,label->tools check builtinunbutu
 
 
 pipeline {
     agent {
         label 'builtinubuntu'
     }
-
     tools {
         maven '3.9.10'
         jdk 'openjdk 21.0.7'
     }
-
     stages {
         stage('fetch code') {
             steps {
@@ -21,13 +19,11 @@ pipeline {
                     url: 'https://github.com/hkhcoder/vprofile-project.git'
             }
         }
-
         stage('unit test') {
             steps {
                 sh 'mvn test'
             }
         }
-
         stage('build the code') {
             steps {
                 sh 'mvn package -DskipTests'
@@ -54,6 +50,8 @@ pipeline {
     }
 }
 --------------------------------------------------------------------
+
+
 slack
 plugin->Slack Notification.pipeline,git plugin install
 
@@ -116,7 +114,10 @@ pipeline {
     }
 }
 -------------------------------------------------------
+
+
 sonar qube->
+
 Jenkins → Manage Jenkins → Tools->SonarQube Scanner installations->name sonarscaner720
 Manage Jenkins → System->SonarQube servers->name sonarserver url http://localhost:9000
 manage jenkins->plugins->- Pipeline,SonarQube Scanner,Sonar Quality Gates,JUnit,Checkstyle ->install
