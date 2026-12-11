@@ -7,26 +7,22 @@ goals->clean package
 build step->excecute shell
 post build->archieve the artifact-> version/*.war
 
+code->
 
 #!/bin/bash
 set -e
-
 PROJECT_NAME="vprofile"
 mkdir -p versions
-
 WAR_FILE=$(find . -path "*/target/*.war" -type f -print -quit)
-
 if [ -z "$WAR_FILE" ]; then
     echo "ERROR: WAR file not found"
     exit 1
 fi
-
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 VERSIONED_WAR="${PROJECT_NAME}-${BUILD_NUMBER}-${TIMESTAMP}.war"
-
 cp "$WAR_FILE" "versions/$VERSIONED_WAR"
-
 echo "Created: versions/$VERSIONED_WAR"
+
 
 ---------------------------------------------
 Q.3 build trigger->build periodically-> H/5 * * * *
@@ -39,69 +35,67 @@ Project Recipient List->user email
 add trigger->unstable
 ------------------------------------------------------------------
 
-jacoco-> git,maven,jacoco,jdk,coverage install
+
+
+Q.jacoco 
 
 Git Plugin, Maven Integration Plugin,JaCoCo Plugin,Coverage Plugin. install
 
 create project->git */atom branch
 This project is parameterized.->String Parameter.RELEASE_VERSION,1.0.0
 build step->invoke top level maven targets->maven version 3.9.16,goals->  clean package jacoco:report
-execute shell->
-post build action->archive artifacts-> target/site/jacoco/jacoco.xml
-add post build action -> record jacoco coverage report->**/target/*.exec,**/*.class,**/*Test*.class
-**/target/classes
-**/src/main/java,**/*.java
-Change build status thresholds->instruction,complexity,line blank,line 70
 
+build step->execute shell->
+post build action->archive artifacts->   target/site/jacoco/jacoco.xml
+add post build action -> record jacoco coverage report->   **/target/*.exec,**/*.class,**/*Test*.class
+
+ tick the option Change build status thresholds ->instruction,complexity,line blank,line 70
+
+
+build step execute shell krun code ->
 
 #!/bin/bash
-
 mkdir -p releases
-
 WAR_FILE=$(find . -name "*.war" -path "*/target/*" -type f | head -n 1)
-
 if [ -z "$WAR_FILE" ]; then
     echo "WAR file not found!"
     exit 1
 fi
-
 PROJECT_NAME=$(basename "$WAR_FILE" .war)
-
 cp "$WAR_FILE" "releases/${PROJECT_NAME}-${RELEASE_VERSION}-${BUILD_ID}.war"
-
 echo "Release WAR created successfully!"
-
 ls -lh releases/
 
-------------------------------------------------------------
-build and deploy->
+
+------------------------
+
+build and deploy-> 2 job 
+
 build job create->This project is parameterized->String parameter
-GIT_BRANCH,main,Git branch to build
+name=GIT_BRANCH, value =main
 Choice parameter->BUILD_ENV,development staging
-git->*/${GIT_BRANCH} branch
+ branch ->   git->*/${GIT_BRANCH} 
 build step->Invoke top-level Maven targets goals->clean package
 post build action->Archive the artifacts->target/*.war,target/*.jar
 post build action->Build other projects->deploy
-plugin->Parameterized Trigger install
+plugin->Parameterized Trigger install krne
 post build action->Trigger parameterized build on other projects->deploy->
+
 UPSTREAM_BUILD_ID=${BUILD_NUMBER}
 BUILD_ENV=${BUILD_ENV}
 
 
-deploy job create ->String Parameter 1 UPSTREAM_BUILD_ID ,1
-choice parameter->BUILD_ENV,development staging
+deploy job create ->String Parameter name=> UPSTREAM_BUILD_ID , value=>1
+choice parameter->BUILD_ENV, choice=> development staging
 plugin->Copy Artifact plugin install->
-build step->Copy artifacts from another project- build,Specific build,
-${UPSTREAM_BUILD_ID},target/*.war,target/*.jar,artifact
+build step->Copy artifacts from another project- build,Specific build, no=> ${UPSTREAM_BUILD_ID}, artifact=> target/*.war,target/*.jar,artifact
+
 
 build step->Execute shell->
 
 #!/bin/bash
-
 DEPLOY_DIR="$WORKSPACE/deployment/$BUILD_ENV"
-
 mkdir -p "$DEPLOY_DIR"
-
 if ls downloaded/*.war downloaded/*.jar >/dev/null 2>&1; then
     cp downloaded/*.war downloaded/*.jar "$DEPLOY_DIR/" 2>/dev/null || true
     echo "Deployment completed successfully!"
@@ -109,8 +103,6 @@ else
     echo "No WAR or JAR artifact found!"
     exit 1
 fi
-
 echo "Environment: $BUILD_ENV"
 echo "Build ID: $UPSTREAM_BUILD_ID"
-
 ls -lh "$DEPLOY_DIR/"
