@@ -24,24 +24,20 @@ Terminal 2 – Set A complete Python code
 
 cd ~/MLflow_SetA
 source ~/mlflow-env/bin/activate
-python notepad.py
+
+nano notepad.py
 
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 import numpy as np
-
 from mlflow import MlflowClient
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-
 mlflow.set_tracking_uri("http://127.0.0.1:5000")
 client = MlflowClient()
-
 print("\n========== 1. SEARCH EXPERIMENTS ==========")
-
 experiments = client.search_experiments()
-
 for exp in experiments:
     print("Experiment ID:", exp.experiment_id)
     print("Experiment Name:", exp.name)
@@ -49,20 +45,14 @@ for exp in experiments:
     print("Artifact Location:", exp.artifact_location)
     print("Tags:", exp.tags)
     print("--------------------------------")
-
 print("\n========== 2. DEFAULT EXPERIMENT ==========")
-
 default_exp = client.get_experiment("0")
-
 print("Default Experiment Name:", default_exp.name)
 print("Lifecycle Stage:", default_exp.lifecycle_stage)
 print("Experiment ID:", default_exp.experiment_id)
-
 print("\n========== 3. CREATE APPLES EXPERIMENT ==========")
-
 experiment_name = "apples"
 existing_exp = client.get_experiment_by_name(experiment_name)
-
 if existing_exp is None:
     experiment_id = client.create_experiment(
         name=experiment_name,
@@ -80,26 +70,18 @@ else:
     print("Apples Experiment Already Exists")
 
 print("Experiment ID:", experiment_id)
-
 print("\n========== 4. SEARCH BY PROJECT_NAME TAG ==========")
-
 results = client.search_experiments(
     filter_string="tags.project_name = 'Apple Sales Demand Prediction'"
 )
-
 for exp in results:
     print("Experiment Name:", exp.name)
     print("Experiment ID:", exp.experiment_id)
     print("Tags:", exp.tags)
-
 mlflow.set_experiment("apples")
-
 print("\n========== 5. GENERATE SYNTHETIC DATASET ==========")
-
 np.random.seed(42)
-
 dates = pd.date_range(start="2016-01-01", periods=120, freq="MS")
-
 df = pd.DataFrame()
 df["date"] = dates
 df["year"] = df["date"].dt.year
@@ -110,7 +92,6 @@ df["inflation_rate"] = np.random.uniform(0.02, 0.07, len(df))
 df["inflation_index"] = (1 + df["inflation_rate"] / 12).cumprod()
 df["apple_price"] = 100 * df["inflation_index"]
 df["promotion"] = np.random.randint(0, 2, len(df))
-
 df["apple_sales_demand"] = (
     1200
     + np.arange(len(df)) * 4
@@ -119,15 +100,11 @@ df["apple_sales_demand"] = (
     - (df["inflation_index"] - 1) * 250
     + np.random.normal(0, 50, len(df))
 )
-
 df.to_csv("apple_sales_dataset.csv", index=False)
-
 print(df.head())
 print("Dataset Shape:", df.shape)
 print("Dataset Saved Successfully")
-
 print("\n========== 6. TRAIN TEST SPLIT ==========")
-
 features = [
     "year",
     "month",
@@ -138,51 +115,38 @@ features = [
     "apple_price",
     "promotion"
 ]
-
 X = df[features]
 y = df["apple_sales_demand"]
-
 split_index = int(len(df) * 0.8)
-
 X_train = X.iloc[:split_index]
 X_test = X.iloc[split_index:]
 y_train = y.iloc[:split_index]
 y_test = y.iloc[split_index:]
-
 print("Training Data:", X_train.shape)
 print("Testing Data:", X_test.shape)
-
 print("\n========== 7. MODEL TRAINING ==========")
-
 model = RandomForestRegressor(
     n_estimators=100,
     max_depth=8,
     random_state=42
 )
-
 model.fit(X_train, y_train)
 predictions = model.predict(X_test)
-
 mae = mean_absolute_error(y_test, predictions)
 mse = mean_squared_error(y_test, predictions)
 rmse = np.sqrt(mse)
 r2 = r2_score(y_test, predictions)
-
 print("MAE:", mae)
 print("MSE:", mse)
 print("RMSE:", rmse)
 print("R2 Score:", r2)
-
 print("\n========== 8. MLFLOW TRACKING ==========")
-
 with mlflow.start_run(run_name="Apple_Sales_Random_Forest"):
-
     mlflow.set_tags({
         "project_name": "Apple Sales Demand Prediction",
         "model_type": "Random Forest Regressor",
         "dataset": "Synthetic Apple Sales Dataset"
     })
-
     mlflow.log_params({
         "model": "RandomForestRegressor",
         "n_estimators": 100,
@@ -191,33 +155,29 @@ with mlflow.start_run(run_name="Apple_Sales_Random_Forest"):
         "training_samples": len(X_train),
         "testing_samples": len(X_test)
     })
-
     mlflow.log_metrics({
         "MAE": mae,
         "MSE": mse,
         "RMSE": rmse,
         "R2_Score": r2
     })
-
     mlflow.log_artifact("apple_sales_dataset.csv")
-
     mlflow.sklearn.log_model(
         sk_model=model,
         name="apple_sales_model",
         serialization_format="cloudpickle"
     )
-
     print("Parameters Logged Successfully")
     print("Metrics Logged Successfully")
     print("Dataset Logged Successfully")
     print("Model Logged Successfully")
-
 print("\n========== SET A PRACTICAL COMPLETED ==========")
 
 run=
 
 PY
 python set_a.py
+
 
 
 
@@ -233,44 +193,34 @@ Terminal 2 – Set B complete Python code=
 
 cd ~/MLflow_SetB
 source ~/mlflow-env/bin/activate
-python notepad.py
+
+nano notepad.py
 
 import mlflow
 import mlflow.sklearn
 import pandas as pd
 import numpy as np
-
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-
 mlflow.set_tracking_uri("http://127.0.0.1:5001")
 mlflow.set_registry_uri("http://127.0.0.1:5001")
-
 print("\n========== STEP 1: PREPARE DATA ==========")
-
 url = "https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv"
-
 df = pd.read_csv(url, sep=";")
 df.to_csv("wine_quality_dataset.csv", index=False)
-
 print(df.head())
 print("Dataset Shape:", df.shape)
-
 X = df.drop("quality", axis=1)
 y = df["quality"]
-
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42
 )
-
 print("Training Data:", X_train.shape)
 print("Testing Data:", X_test.shape)
-
 print("\n========== STEP 2: DEFINE MODEL ARCHITECTURE ==========")
-
 model = Pipeline([
     ("scaler", StandardScaler()),
     ("neural_network", MLPRegressor(
@@ -281,32 +231,22 @@ model = Pipeline([
         early_stopping=True
     ))
 ])
-
 print(model)
-
 print("\n========== STEP 3: SET UP HYPERPARAMETER OPTIMIZATION ==========")
-
 learning_rates = [0.001, 0.01]
 momentums = [0.8, 0.9]
-
 mlflow.set_experiment("Wine_Quality_Hyperparameter_Tuning")
-
 best_rmse = float("inf")
 best_run_id = None
 best_model = None
 best_params = None
-
 print("Learning Rates:", learning_rates)
 print("Momentum Values:", momentums)
-
 print("\n========== STEP 4: RUN HYPERPARAMETER OPTIMIZATION ==========")
-
 for learning_rate in learning_rates:
     for momentum in momentums:
-
         print("\nTesting Learning Rate:", learning_rate)
         print("Testing Momentum:", momentum)
-
         model = Pipeline([
             ("scaler", StandardScaler()),
             ("neural_network", MLPRegressor(
@@ -324,14 +264,11 @@ for learning_rate in learning_rates:
         with mlflow.start_run(
             run_name=f"LR_{learning_rate}_Momentum_{momentum}"
         ) as run:
-
             model.fit(X_train, y_train)
             predictions = model.predict(X_test)
-
             rmse = np.sqrt(mean_squared_error(y_test, predictions))
             mae = mean_absolute_error(y_test, predictions)
             r2 = r2_score(y_test, predictions)
-
             mlflow.log_params({
                 "learning_rate": learning_rate,
                 "momentum": momentum,
@@ -339,13 +276,11 @@ for learning_rate in learning_rates:
                 "solver": "sgd",
                 "max_iter": 1000
             })
-
             mlflow.log_metrics({
                 "RMSE": rmse,
                 "MAE": mae,
                 "R2_Score": r2
             })
-
             print("RMSE:", rmse)
             print("MAE:", mae)
             print("R2 Score:", r2)
@@ -360,31 +295,23 @@ for learning_rate in learning_rates:
                 }
 
 print("\n========== BEST MODEL RESULTS ==========")
-
 print("Best RMSE:", best_rmse)
 print("Best Run ID:", best_run_id)
 print("Best Parameters:", best_params)
-
 print("\n========== STEP 5: ANALYZE RESULTS IN MLFLOW UI ==========")
-
 print("Experiment Name: Wine_Quality_Hyperparameter_Tuning")
 print("Open http://127.0.0.1:5001 in Browser")
 print("Compare RMSE values of all runs")
-
 print("\n========== STEP 6: REGISTER BEST MODEL ==========")
-
 with mlflow.start_run(run_name="Best_Wine_Quality_Model"):
-
     mlflow.log_params(best_params)
     mlflow.log_metric("Best_RMSE", best_rmse)
-
     model_info = mlflow.sklearn.log_model(
         sk_model=best_model,
         name="best_wine_quality_model",
         serialization_format="cloudpickle",
         registered_model_name="WineQualityBestModel"
     )
-
     print("Best Model Logged Successfully")
     print("Model URI:", model_info.model_uri)
     print("Model Registered Successfully")
