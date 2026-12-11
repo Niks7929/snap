@@ -1,0 +1,306 @@
+#2 ubuntu(node1 node2) instance,1 RedHat(redhat) , (Ansible pem) allnodes
+
+wsl -d Ubuntu
+ansible --version
+mkdir -p ~/.ssh
+cp /mnt/c/Users/gayatri/Downloads/Ansible.pem ~/.ssh/
+chmod 400 ~/.ssh/Ansible.pem
+ls -l ~/.ssh/
+ssh -i ~/.ssh/Ansible.pem ubuntu@node1 public ip
+exit
+ssh -i ~/.ssh/Ansible.pem ubuntu@node2 public ip
+exit
+mkdir -p ~/AnsibleProject
+cd ~/AnsibleProject
+pwd
+nano ansible.cfg
+
+[defaults]
+inventory = ./inventory
+host_key_checking = False
+retry_files_enabled = False
+
+
+nano inventory
+
+[managed_nodes]
+node1 ansible_host=node 1 ip ansible_user=ubuntu
+node2 ansible_host=node 2 ip ansible_user=ubuntu
+
+[managed_nodes:vars]
+ansible_ssh_private_key_file=/home/gayatri/.ssh/Ansible.pem (pem path)
+
+
+ansible-inventory --list
+ansible all -m ping
+ansible node1 -b -m ansible.builtin.apt -a "name=apache2 state=present update_cache=yes"
+echo "Hello from Ansible" > demo.txt
+ansible node1 -b -m ansible.builtin.copy -a "src=demo.txt dest=/tmp/demo.txt mode=0644"
+ansible node1 -m command -a "cat /tmp/demo.txt"
+ansible node1 -b -m ansible.builtin.file -a "path=/tmp/ansible-demo state=directory mode=0755"
+ansible node1 -m command -a "ls -ld /tmp/ansible-demo"
+ansible node1 -b -m ansible.builtin.copy -a "content='Practical completed' dest=/tmp/result.txt mode=0644"
+ansible node1 -m command -a "cat /tmp/result.txt"
+ansible node1 -b -m ansible.builtin.service -a "name=apache2 state=started enabled=yes"
+ansible node1 -b -m command -a "systemctl is-active apache2"
+ansible node1 -b -m ansible.builtin.apt -a "name=git state=present update_cache=yes"
+ansible node1 -b -m ansible.builtin.user -a "name=student state=present create_home=yes"
+ansible node1 -b -m command -a "id student"
+ansible all -m ansible.builtin.setup -a "filter=ansible_distribution"
+
+
+
+
+
+
+
+
+
+
+
+mkdir -p ~/AnsibleProjectB/playbooks
+cd ~/AnsibleProjectB
+ssh -i ~/.ssh/Ansible.pem ubuntu@52.63.137.17
+ssh -i ~/.ssh/Ansible.pem ubuntu@3.26.187.25
+ssh -i ~/.ssh/Ansible.pem ec2-user@13.239.120.103
+exit
+ansible --version
+
+
+nano inventory
+
+[debian_nodes]
+node1 ansible_host=52.63.137.17 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/Ansible.pem
+node2 ansible_host=3.26.187.25 ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/Ansible.pem
+
+[redhat_nodes]
+node3 ansible_host=13.239.120.103 ansible_user=ec2-user ansible_ssh_private_key_file=~/.ssh/Ansible.pem
+
+[managed_nodes:children]
+debian_nodes
+redhat_nodes
+
+nano ansible.cfg
+
+[defaults]
+inventory = inventory
+host_key_checking = False
+
+ansible all -m ping
+
+nano playbooks/install_java.yml
+
+
+---
+- name: Install Java on all managed nodes
+  hosts: managed_nodes
+  become: yes
+  gather_facts: yes
+
+  tasks:
+    - name: Update apt package cache
+      ansible.builtin.apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install Java on Debian
+      ansible.builtin.apt:
+        name: default-jdk
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Update DNF package cache
+      ansible.builtin.dnf:
+        update_cache: yes
+      when: ansible_os_family == "RedHat"
+
+    - name: Install Java on RedHat
+      ansible.builtin.dnf:
+        name: java-21-openjdk
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Check Java version
+      ansible.builtin.command: java -version
+      register: java_output
+      changed_when: false
+
+    - name: Display Java version
+      ansible.builtin.debug:
+        var: java_output.stderr_lines
+
+
+ansible-playbook --syntax-check playbooks/install_java.yml
+ansible-playbook playbooks/install_java.yml
+ansible managed_nodes -m command -a "java -version"
+
+nano playbooks/install_nginx.yml
+
+---
+- name: Install and start Nginx
+  hosts: managed_nodes
+  become: yes
+  gather_facts: yes
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Install Nginx on Debian
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Install Nginx on RedHat
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Start and enable Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: yes
+
+ansible-playbook --syntax-check playbooks/install_nginx.yml
+ansible-playbook playbooks/install_nginx.yml
+
+nano playbooks/create_users.yml
+
+
+---
+- name: Create multiple users
+  hosts: managed_nodes
+  become: yes
+
+  tasks:
+    - name: Create users with home directories
+      ansible.builtin.user:
+        name: "{{ item }}"
+        state: present
+        create_home: yes
+      loop:
+        - student1
+        - student2
+        - student3
+
+ansible-playbook --syntax-check playbooks/create_users.yml
+ansible-playbook playbooks/create_users.yml
+
+ansible managed_nodes -b -m command -a "getent passwd student1 student2 student3"
+
+cd ~/AnsibleProjectB
+ls
+ nano playbooks/deploy_website.yml
+
+---
+- name: Deploy Tooplate website using Nginx
+  hosts: managed_nodes
+  become: yes
+  gather_facts: yes
+
+  vars:
+    website_zip_url: "https://www.tooplate.com/download/2084_zipper"
+    website_zip_path: "/tmp/tooplate-zipper.zip"
+    website_extract_path: "/tmp/tooplate-site"
+    website_root: "{{ '/var/www/html' if ansible_os_family == 'Debian' else '/usr/share/nginx/html' }}"
+
+  tasks:
+    - name: Update apt cache on Debian
+      ansible.builtin.apt:
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Update dnf cache on RedHat
+      ansible.builtin.dnf:
+        update_cache: yes
+      when: ansible_os_family == "RedHat"
+
+    - name: Install Nginx
+      ansible.builtin.package:
+        name: nginx
+        state: present
+
+    - name: Install unzip
+      ansible.builtin.package:
+        name: unzip
+        state: present
+
+    - name: Start and enable Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: yes
+
+    - name: Download Tooplate website
+      ansible.builtin.get_url:
+        url: "{{ website_zip_url }}"
+        dest: "{{ website_zip_path }}"
+        mode: '0644'
+
+    - name: Extract website files
+      ansible.builtin.unarchive:
+        src: "{{ website_zip_path }}"
+        dest: "{{ website_extract_path }}"
+        remote_src: yes
+        creates: "{{ website_extract_path }}/2084_zipper"
+
+    - name: Find index.html
+      ansible.builtin.find:
+        paths: "{{ website_extract_path }}"
+        patterns: "index.html"
+        recurse: yes
+      register: website_files
+
+    - name: Set website source directory
+      ansible.builtin.set_fact:
+        website_source_dir: "{{ website_files.files[0].path | dirname }}"
+      when: website_files.matched | int > 0
+
+    - name: Copy website files to Nginx document root
+      ansible.builtin.copy:
+        src: "{{ website_source_dir }}/"
+        dest: "{{ website_root }}/"
+        remote_src: yes
+        mode: preserve
+      when: website_files.matched | int > 0
+      notify: Restart Nginx
+
+    - name: Check website index file
+      ansible.builtin.stat:
+        path: "{{ website_root }}/index.html"
+      register: website_index
+
+    - name: Display website deployment status
+      ansible.builtin.debug:
+        msg: "Website deployed successfully"
+      when: website_index.stat.exists
+
+  handlers:
+    - name: Restart Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
+
+ansible-playbook --syntax-check playbooks/deploy_website.yml
+ansible-playbook playbooks/deploy_website.yml
+
+nsible node1 -b -m ansible.builtin.service -a "name=apache2 state=stopped enabled=no"
+ansible node1 -b -m ansible.builtin.service -a "name=nginx state=restarted enabled=yes"
+ansible node1 -b -m command -a "systemctl is-active nginx"
+ansible node2 -b -m command -a "systemctl is-active nginx"
+ansible node3 -b -m command -a "systemctl is-active nginx"
+
+ansible managed_nodes -b -m shell -a "if [ -f /var/www/html/index.html ]; then echo Website-Found-in-var-www-html; elif [ -f /usr/share/nginx/html/index.html ]; then echo Website-Found-in-usr-share-nginx-html; else echo Website-Not-Found; fi"
+
+ansible managed_nodes -b -m command -a "systemctl is-active nginx"
+ansible managed_nodes -b -m shell -a "curl -I http://localhost"
+
+
+
+
+
